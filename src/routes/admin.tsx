@@ -542,7 +542,7 @@ function ProductsManager() {
     const finalImages = [...existingImages, ...uploadedUrls];
     const mainImg = finalImages[0] || '/assets/product-1.jpg';
 
-    const newProduct = {
+    const { reviews, created_at, ...savePayload } = {
       ...formData,
       price: Number(formData.price),
       originalPrice: Number(formData.price),
@@ -554,11 +554,11 @@ function ProductsManager() {
     };
 
     if (isEditing) {
-      const { error } = await supabase.from('products').update(newProduct).eq('id', isEditing);
+      const { error } = await supabase.from('products').update(savePayload).eq('id', isEditing);
       if (error) toast.error("Failed to update product: " + error.message);
       else toast.success("Product updated successfully!");
     } else {
-      const { error } = await supabase.from('products').insert([newProduct]);
+      const { error } = await supabase.from('products').insert([savePayload]);
       if (error) toast.error("Failed to add product: " + error.message);
       else toast.success("Product added successfully!");
     }

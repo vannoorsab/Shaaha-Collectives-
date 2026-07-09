@@ -1,25 +1,49 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useStore } from "@/lib/store";
-import { mockProducts, CATEGORIES } from "@/lib/data";
+import { CATEGORIES } from "@/lib/data";
 import { Heart, Search, Filter } from "lucide-react";
 
 export const Route = createFileRoute("/collections")({
+  validateSearch: (search: Record<string, unknown>) => {
+    return {
+      category: (search.category as string) || undefined,
+      search: (search.search as string) || undefined
+    };
+  },
   component: Collections,
 });
 
 function Collections() {
   const store = useStore();
-  const searchParams = Route.useSearch<{ category?: string }>();
+  const searchParams = Route.useSearch<{ category?: string; search?: string }>();
   const navigate = useNavigate();
   
   const [selectedCategory, setSelectedCategory] = useState<string>(searchParams.category || "All");
   const [sortOrder, setSortOrder] = useState<string>("featured");
+  const [searchVal, setSearchVal] = useState(searchParams.search || "");
+
+  useEffect(() => {
+    setSelectedCategory(searchParams.category || "All");
+  }, [searchParams.category]);
+
+  useEffect(() => {
+    setSearchVal(searchParams.search || "");
+  }, [searchParams.search]);
 
   const filteredProducts = useMemo(() => {
-    let result = mockProducts;
+    let result = store.products;
     if (selectedCategory !== "All") {
       result = result.filter(p => p.category === selectedCategory);
+    }
+
+    const query = (searchParams.search || "").trim().toLowerCase();
+    if (query) {
+      result = result.filter(p => 
+        p.name.toLowerCase().includes(query) || 
+        p.category.toLowerCase().includes(query) ||
+        (p.description && p.description.toLowerCase().includes(query))
+      );
     }
     
     if (sortOrder === "price-low") {
@@ -29,7 +53,7 @@ function Collections() {
     }
     
     return result;
-  }, [selectedCategory, sortOrder]);
+  }, [selectedCategory, sortOrder, searchParams.search, store.products]);
 
   return (
     <div className="mx-auto max-w-[1400px] px-6 lg:px-10 py-10 w-full flex flex-col md:flex-row gap-10">
@@ -67,6 +91,23 @@ function Collections() {
                 )
               })}
             </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 className="font-bold text-[10px] uppercase text-foreground/50 tracking-wider mb-3">Search</h4>
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground/45" />
+            <input 
+              type="text" 
+              placeholder="Search products..." 
+              value={searchVal}
+              onChange={(e) => {
+                setSearchVal(e.target.value);
+                navigate({ to: "/collections", search: { ...searchParams, search: e.target.value || undefined } });
+              }}
+              className="pl-9 pr-4 py-2.5 w-full text-[11px] border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--rose-gold)] bg-transparent placeholder:text-foreground/30 font-sans"
+            />
           </div>
         </div>
 
@@ -115,20 +156,17 @@ function Collections() {
                   <div className="text-[9px] tracking-wider text-foreground/50 uppercase mt-1 font-bold">{p.category}</div>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)]/20 pt-2.5">
-                  <span className="text-sm font-bold text-[var(--rose-gold)]">${p.price}</span>
-                  {p.originalPrice > p.price && (
-                     <span className="text-[10px] line-through text-foreground/45">${p.originalPrice}</span>
-                  )}
+                  <span className="text-sm font-bold text-[var(--rose-gold)]">₹{p.price}</span>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {filteredProducts.length === 0 && (
+         {filteredProducts.length === 0 && (
           <div className="py-20 text-center bg-[var(--cream)] rounded-2xl border border-dashed mt-6">
             <Search className="mx-auto text-foreground/20 mb-4" size={32} />
-            <p className="text-sm text-foreground/60">No products found for this category.</p>
+            <p className="text-sm text-foreground/60">No products found matching your filters.</p>
           </div>
         )}
       </main>

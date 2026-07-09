@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Outlet, createRootRouteWithContext, useRouter, HeadContent, Scripts, Link } from "@tanstack/react-router";
+import { Outlet, createRootRouteWithContext, useRouter, HeadContent, Scripts, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import {
   Search, User, Heart, ShoppingBag, Menu, X, Plus, Minus, Trash2,
   ChevronRight, Instagram, Facebook, Phone, Mail, Check, TrendingUp, Star,
-  Percent, ChevronDown, ChevronUp, Gift, ChevronLeft
+  Percent, ChevronDown, ChevronUp, Gift, ChevronLeft, Package
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { mockProducts } from "@/lib/data";
@@ -77,14 +77,22 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function GlobalLayout({ children }: { children: ReactNode }) {
   const store = useStore();
+  const navigate = useNavigate();
   
   const [phoneNo, setPhoneNo] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [notifyConsent, setNotifyConsent] = useState(true);
   const [rulesAccepted, setRulesAccepted] = useState(true);
   const [summaryExpanded, setSummaryExpanded] = useState(true);
 
   // Address form state
   const [addressType, setAddressType] = useState<"Home" | "Work">("Home");
+  const [addressPincode, setAddressPincode] = useState("572141");
+  const [addressCity, setAddressCity] = useState("TUMAKURU");
+  const [addressState, setAddressState] = useState("KARNATAKA");
+  const [addressFlat, setAddressFlat] = useState("");
+  const [addressArea, setAddressArea] = useState("");
+  const [addressName, setAddressName] = useState("");
 
   // Mobile Footer Accordion State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -96,6 +104,13 @@ function GlobalLayout({ children }: { children: ReactNode }) {
   const discountAmount = cartSubtotal * store.appliedDiscount;
   const giftWrapFee = store.giftWrap ? 99 : 0;
   const cartTotal = cartSubtotal - discountAmount + giftWrapFee;
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    navigate({ to: "/collections", search: { search: searchQuery.trim() } });
+    (document.activeElement as HTMLInputElement)?.blur();
+  };
 
   const handleCheckout = () => {
     if (store.cart.length === 0) return;
@@ -125,13 +140,29 @@ function GlobalLayout({ children }: { children: ReactNode }) {
     }
   };
 
+  useEffect(() => {
+    store.fetchProducts();
+  }, []);
+
+  const router = useRouter();
+  const isAdminRoute = router.state.location.pathname.startsWith('/admin');
+
+  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] selection:bg-[var(--rose-gold)]/30 font-sans relative overflow-x-hidden">
+        <Toaster position="top-right" richColors />
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] selection:bg-[var(--rose-gold)]/30 font-sans relative overflow-x-hidden">
       <Toaster position="top-right" richColors />
       
       {/* Floating WhatsApp Help Widget */}
       <a
-        href="https://wa.me/919876543210"
+        href="https://wa.me/916364039168"
         target="_blank"
         rel="noopener noreferrer"
         className="fixed bottom-6 right-6 z-40 bg-emerald-500 hover:bg-emerald-600 text-white p-3.5 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 group flex items-center gap-2"
@@ -295,58 +326,80 @@ function GlobalLayout({ children }: { children: ReactNode }) {
             
             {/* Search Input with Mega Dropdown */}
             <div className="relative block group z-50">
-              <div className="relative">
+              <form onSubmit={handleSearchSubmit} className="relative">
                 <Search size={16} className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 text-[var(--brown)]/60" />
                 <input 
                   type="text" 
-                  placeholder="Search For Ring" 
+                  placeholder="Search For Jewellery..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-32 sm:w-48 lg:w-36 xl:w-48 border border-[var(--rose-gold)] rounded-md py-1.5 pl-7 sm:pl-9 pr-2 sm:pr-4 text-[10px] sm:text-[11px] focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--brown)] placeholder:text-[var(--brown)]/50 bg-transparent"
                 />
-              </div>
+              </form>
               
               {/* Search Dropdown Panel */}
               <div className="absolute top-[100%] right-[-50px] sm:right-0 w-[90vw] sm:w-[550px] max-w-[550px] bg-white shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible focus-within:opacity-100 focus-within:visible transition-all duration-300 mt-2 border border-gray-100 rounded-lg p-4 sm:p-6 text-left cursor-default z-[60]">
                 
-                {/* Popular Choices */}
-                <div className="mb-6">
-                  <h4 className="flex items-center gap-2 text-[var(--brown)] font-sans text-sm mb-4">
-                    <TrendingUp size={16} className="text-[var(--rose-gold)]" /> Popular Choices
-                  </h4>
-                  <div className="flex flex-wrap gap-2.5">
-                    {["Exclusive Sale", "Necklace Sets", "Rings", "Recently Added", "Pendant Sets"].map(tag => (
-                      <Link key={tag} to="/collections" className="border border-[var(--rose-gold)] text-[var(--brown)] hover:bg-[var(--rose-gold)] hover:text-white px-4 py-1.5 rounded-full text-[11px] transition-colors">
-                        {tag}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
+                {!searchQuery.trim() ? (
+                  <>
+                    {/* Popular Choices */}
+                    <div className="mb-6">
+                      <h4 className="flex items-center gap-2 text-[var(--brown)] font-sans text-sm mb-4">
+                        <TrendingUp size={16} className="text-[var(--rose-gold)]" /> Popular Choices
+                      </h4>
+                      <div className="flex flex-wrap gap-2.5">
+                        {["Exclusive Sale", "Necklace Sets", "Rings", "Recently Added", "Pendant Sets"].map(tag => (
+                          <Link 
+                            key={tag} 
+                            to="/collections" 
+                            search={{ search: tag === "Recently Added" || tag === "Exclusive Sale" ? undefined : tag }}
+                            onClick={() => setSearchQuery("")}
+                            className="border border-[var(--rose-gold)] text-[var(--brown)] hover:bg-[var(--rose-gold)] hover:text-white px-4 py-1.5 rounded-full text-[11px] transition-colors"
+                          >
+                            {tag}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
 
-                {/* Recommended For You */}
-                <div>
-                  <h4 className="flex items-center gap-2 text-[var(--brown)] font-sans text-sm mb-4">
-                    <Star size={16} className="text-[var(--rose-gold)]" /> Recommended For You
-                  </h4>
-                  <div className="grid grid-cols-3 gap-5">
-                    <Link to="/collections" className="group/item block">
-                      <div className="aspect-[4/5] rounded-md overflow-hidden bg-[var(--cream)] mb-2.5">
-                        <img src="https://images.unsplash.com/photo-1605100804763-247f66127265?auto=format&fit=crop&q=80&w=400" alt="Ring" className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-500" />
+                    {/* Recommended For You */}
+                    <div>
+                      <h4 className="flex items-center gap-2 text-[var(--brown)] font-sans text-sm mb-4">
+                        <Star size={16} className="text-[var(--rose-gold)]" /> Recommended For You
+                      </h4>
+                      <div className="grid grid-cols-3 gap-5">
+                        {store.products.slice(0, 3).map(p => (
+                          <Link key={p.id} to={`/product/${p.id}`} onClick={() => setSearchQuery("")} className="group/item block">
+                            <div className="aspect-[4/5] rounded-md overflow-hidden bg-[var(--cream)] mb-2.5">
+                              <img src={p.img} alt={p.name} className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-500" />
+                            </div>
+                            <p className="text-[10px] text-center text-[var(--brown)] leading-tight group-hover/item:text-[var(--rose-gold)] transition-colors line-clamp-2">{p.name}</p>
+                          </Link>
+                        ))}
                       </div>
-                      <p className="text-[10px] text-center text-[var(--brown)] leading-tight group-hover/item:text-[var(--rose-gold)] transition-colors">Pippa Lucky Horse Shoe Diamond Ring</p>
-                    </Link>
-                    <Link to="/collections" className="group/item block">
-                      <div className="aspect-[4/5] rounded-md overflow-hidden bg-[var(--cream)] mb-2.5">
-                        <img src="https://images.unsplash.com/photo-1599643478514-4a4e0a4f5f5c?auto=format&fit=crop&q=80&w=400" alt="Bangle" className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-500" />
-                      </div>
-                      <p className="text-[10px] text-center text-[var(--brown)] leading-tight group-hover/item:text-[var(--rose-gold)] transition-colors">Deepa Thick CNC Gold Plated Bangle Set</p>
-                    </Link>
-                    <Link to="/collections" className="group/item block">
-                      <div className="aspect-[4/5] rounded-md overflow-hidden bg-[var(--cream)] mb-2.5">
-                        <img src="https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&q=80&w=400" alt="Bangle" className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-500" />
-                      </div>
-                      <p className="text-[10px] text-center text-[var(--brown)] leading-tight group-hover/item:text-[var(--rose-gold)] transition-colors">Geeta Diamond Studded CNC Gold Plated Bangle Set</p>
-                    </Link>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <h4 className="flex items-center gap-2 text-[var(--brown)] font-sans text-sm mb-4">
+                      <Search size={16} className="text-[var(--rose-gold)]" /> Search Results
+                    </h4>
+                    <div className="grid grid-cols-3 gap-5 max-h-[300px] overflow-y-auto">
+                      {store.products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.category.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 6).map(p => (
+                        <Link key={p.id} to={`/product/${p.id}`} onClick={() => setSearchQuery("")} className="group/item block">
+                          <div className="aspect-[4/5] rounded-md overflow-hidden bg-[var(--cream)] mb-2.5">
+                            <img src={p.img} alt={p.name} className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-500" />
+                          </div>
+                          <p className="text-[10px] text-center text-[var(--brown)] leading-tight group-hover/item:text-[var(--rose-gold)] transition-colors line-clamp-2">{p.name}</p>
+                          <p className="text-[9px] text-center font-bold text-[var(--rose-gold)] mt-1">₹{p.price}</p>
+                        </Link>
+                      ))}
+                      {store.products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.category.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
+                        <div className="col-span-3 text-center py-8 text-foreground/50 text-xs">No matching products found.</div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
 
               </div>
             </div>
@@ -362,12 +415,18 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                 </span>
               )}
             </button>
-            <button 
-              onClick={() => store.setLoginOpen(true)}
-              className="hidden lg:flex items-center gap-1.5 bg-[var(--rose-gold)] hover:bg-[var(--brown)] text-white px-5 py-2.5 text-[10px] uppercase tracking-widest font-bold transition-colors ml-2"
-            >
-              {store.isLoggedIn ? "PROFILE" : "JOIN US"} <Heart size={12} className="fill-white" />
-            </button>
+            {store.isLoggedIn ? (
+              <Link to="/orders" className="hidden lg:flex items-center gap-1.5 bg-[var(--brown)] hover:bg-[var(--rose-gold)] text-white px-5 py-2.5 text-[10px] uppercase tracking-widest font-bold transition-colors ml-2">
+                MY ORDERS <Package size={12} className="text-white" />
+              </Link>
+            ) : (
+              <button 
+                onClick={() => store.setLoginOpen(true)}
+                className="hidden lg:flex items-center gap-1.5 bg-[var(--rose-gold)] hover:bg-[var(--brown)] text-white px-5 py-2.5 text-[10px] uppercase tracking-widest font-bold transition-colors ml-2"
+              >
+                JOIN US <Heart size={12} className="fill-white" />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -391,11 +450,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
             </h3>
             <ul className={`space-y-3 text-xs font-sans overflow-hidden transition-all duration-300 ${mobileMenuOpen ? 'max-h-96 opacity-100 mb-4 md:mb-0' : 'max-h-0 opacity-0 md:max-h-96 md:opacity-100'}`}>
               <li><Link to="/about" className="hover:text-[var(--rose-gold)] transition-colors">About Us</Link></li>
-              <li><Link to="/tribe" className="hover:text-[var(--rose-gold)] transition-colors">Shaaha Tribe</Link></li>
-              <li><Link to="/press" className="hover:text-[var(--rose-gold)] transition-colors">Press</Link></li>
-              <li><Link to="/blogs" className="hover:text-[var(--rose-gold)] transition-colors">Blogs</Link></li>
               <li><Link to="/contact" className="hover:text-[var(--rose-gold)] transition-colors">Contact Us</Link></li>
-              <li><Link to="/showrooms" className="hover:text-[var(--rose-gold)] transition-colors">Showrooms</Link></li>
             </ul>
           </div>
 
@@ -602,7 +657,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               <div>
                 <h3 className="text-[14px] font-bold mb-3">You May Also Love</h3>
                 <div className="flex gap-3 overflow-x-auto pb-2 snap-x hide-scrollbar" style={{ scrollbarWidth: 'none' }}>
-                  {mockProducts.slice(0, 4).map(p => (
+                  {store.products.slice(0, 4).map(p => (
                     <div key={p.id} className="min-w-[140px] bg-white rounded-lg shadow-sm border border-[var(--border)]/20 p-2 snap-start">
                       <img src={p.img} alt={p.name} className="w-full h-[120px] object-cover rounded-md mb-2" />
                       <h4 className="text-[11px] text-foreground/80 line-clamp-2 leading-tight mb-1 h-7">{p.name}</h4>
@@ -657,6 +712,69 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               <div className="text-center text-[9px] text-foreground/50 mt-3 flex items-center justify-center gap-1">
                 Powered by <span className="font-bold text-foreground/80 flex items-center"><div className="w-3 h-3 bg-blue-500 rounded-sm mr-1"></div>GoKwik</span>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Wishlist Drawer */}
+      {store.wishlistOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div onClick={() => store.setWishlistOpen(false)} className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity" />
+          <div className="relative w-[400px] max-w-full bg-[#f8f9fa] flex flex-col justify-between shadow-2xl animate-fade-left">
+            {/* Header */}
+            <div className="bg-white px-4 py-3 flex items-center justify-between border-b border-[var(--border)]/20 shadow-sm z-10">
+              <h2 className="font-bold text-[15px]">Your Wishlist ({store.wishlist.length} items)</h2>
+              <button onClick={() => store.setWishlistOpen(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors"><X size={18} /></button>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+              <div className="bg-white rounded-lg shadow-sm border border-[var(--border)]/20 p-3 space-y-4 font-sans">
+                {store.wishlist.map((id) => {
+                  const p = store.products.find(prod => prod.id === id);
+                  if (!p) return null;
+                  return (
+                    <div key={p.id} className="flex gap-3 items-center justify-between">
+                      <div className="flex gap-3 items-center">
+                        <img src={p.img} alt={p.name} className="w-[60px] h-[60px] rounded-lg object-cover border border-[var(--border)]/20" />
+                        <div>
+                          <h4 className="text-[12px] font-medium leading-tight line-clamp-1">{p.name}</h4>
+                          <div className="font-bold text-[12px] mt-1">₹{p.price.toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button 
+                          onClick={() => {
+                            store.addToCart(p);
+                            store.toggleWishlist(p.id);
+                            toast.success("Moved to cart!");
+                            store.setCartOpen(true);
+                          }}
+                          className="bg-[var(--rose-gold)] text-white text-[10px] uppercase font-bold py-1.5 px-3 rounded hover:bg-black transition-colors"
+                        >
+                          Add to Cart
+                        </button>
+                        <button 
+                          onClick={() => store.toggleWishlist(p.id)}
+                          className="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {store.wishlist.length === 0 && (
+                  <div className="text-center py-6 text-foreground/50 text-xs">Your wishlist is empty.</div>
+                )}
+              </div>
+            </div>
+            
+            <div className="bg-white border-t border-[var(--border)]/20 p-4">
+              <button onClick={() => store.setWishlistOpen(false)} className="w-full bg-black text-white py-3 rounded-lg font-bold text-[13px] hover:bg-gray-800 transition-colors">
+                Continue Shopping
+              </button>
             </div>
           </div>
         </div>
@@ -726,28 +844,28 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               <div className="space-y-4">
                 <div className="relative">
                   <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50">Pincode *</label>
-                  <input type="text" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" defaultValue="572141" />
+                  <input type="text" value={addressPincode} onChange={(e) => setAddressPincode(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                 </div>
                 
                 <div className="flex gap-4">
                   <div className="relative flex-1">
                     <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50">City *</label>
-                    <input type="text" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" defaultValue="TUMAKURU" />
+                    <input type="text" value={addressCity} onChange={(e) => setAddressCity(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                   </div>
                   <div className="relative flex-1">
                     <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50">State *</label>
-                    <input type="text" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" defaultValue="KARNATAKA" />
+                    <input type="text" value={addressState} onChange={(e) => setAddressState(e.target.value)} className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                   </div>
                 </div>
 
                 <div className="relative">
                   <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50 opacity-0">Flat, House no. *</label>
-                  <input type="text" placeholder="Flat, House no. *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
+                  <input type="text" value={addressFlat} onChange={(e) => setAddressFlat(e.target.value)} placeholder="Flat, House no. *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                 </div>
 
                 <div className="relative">
                   <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50 opacity-0">Apartment, Area, Sector, Village *</label>
-                  <input type="text" placeholder="Apartment, Area, Sector, Village *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
+                  <input type="text" value={addressArea} onChange={(e) => setAddressArea(e.target.value)} placeholder="Apartment, Area, Sector, Village *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                 </div>
               </div>
 
@@ -756,7 +874,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               <div className="space-y-4">
                 <div className="relative">
                   <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50 opacity-0">Full Name *</label>
-                  <input type="text" placeholder="Full Name *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
+                  <input type="text" value={addressName} onChange={(e) => setAddressName(e.target.value)} placeholder="Full Name *" className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none" />
                 </div>
 
                 <div>
@@ -796,8 +914,26 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               </button>
               <button className="flex-1 bg-[#f06292] text-white py-3.5 rounded-lg font-bold hover:bg-[#e91e63] transition-colors" onClick={() => {
                 const total = store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
-                const finalTotal = total * (1 - store.appliedDiscount);
-                store.placeOrder(finalTotal);
+                const discount = total * store.appliedDiscount;
+                const giftWrapFee = store.giftWrap ? 99 : 0;
+                const finalTotal = total - discount + giftWrapFee;
+                if(!addressName || !addressFlat || !addressArea) {
+                  toast.error("Please fill in all required address fields");
+                  return;
+                }
+                const orderId = store.placeOrder(finalTotal, {
+                  fullName: addressName,
+                  flat: addressFlat,
+                  area: addressArea,
+                  city: addressCity,
+                  state: addressState,
+                  pincode: addressPincode,
+                  type: addressType
+                });
+                toast.success("Order Placed Successfully!");
+                store.setAddressOpen(false);
+                store.setCartOpen(false);
+                navigate({ to: "/orders" });
               }}>
                 Place Order
               </button>

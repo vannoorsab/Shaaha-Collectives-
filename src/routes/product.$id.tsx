@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useStore } from "@/lib/store";
-import { mockProducts } from "@/lib/data";
 import { Heart, ChevronRight, Star, ShoppingBag, ShieldCheck, Truck, RefreshCw, StarHalf } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,12 +10,19 @@ export const Route = createFileRoute("/product/$id")({
 
 function ProductDetails() {
   const { id } = Route.useParams();
-  const product = mockProducts.find(p => p.id === id);
   const store = useStore();
+  const product = store.products.find(p => p.id === id);
   const navigate = useNavigate();
 
   const [mainImg, setMainImg] = useState(product?.img || "");
   const [activeAccordion, setActiveAccordion] = useState("description");
+  const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    if (product) {
+      store.logActivity(product.id, "view");
+    }
+  }, [product?.id]);
 
   if (!product) {
     return (
@@ -30,7 +36,7 @@ function ProductDetails() {
   const isFav = store.wishlist.includes(product.id);
 
   const handleBuyNow = () => {
-    store.addToCart(product, 1);
+    store.addToCart(product, quantity);
     store.setCartOpen(true);
   };
 
@@ -94,10 +100,7 @@ function ProductDetails() {
             
             <div className="flex items-center gap-4 mt-3 mb-6">
               <div className="flex items-end gap-3">
-                <span className="text-3xl font-display font-bold text-[var(--foreground)]">${product.price}</span>
-                {product.originalPrice > product.price && (
-                  <span className="text-lg line-through text-foreground/40 mb-1">${product.originalPrice}</span>
-                )}
+                <span className="text-3xl font-display font-bold text-[var(--foreground)]">₹{product.price}</span>
               </div>
               <span className="text-[10px] text-emerald-600 uppercase font-bold tracking-wider mb-1 bg-emerald-50 px-2 py-0.5 rounded">offers</span>
             </div>
@@ -106,14 +109,18 @@ function ProductDetails() {
           <div className="flex flex-col gap-4 mb-8 max-w-sm">
             {/* Quantity Selector */}
             <div className="flex items-center border-2 border-foreground/20 rounded-md w-max bg-white">
-              <button className="px-3 py-1.5 hover:bg-[var(--beige)] transition-colors font-bold text-lg">-</button>
-              <span className="px-4 py-1.5 font-bold font-mono">1</span>
-              <button className="px-3 py-1.5 hover:bg-[var(--beige)] transition-colors font-bold text-lg">+</button>
+              <button onClick={() => setQuantity(q => Math.max(1, q - 1))} className="px-3 py-1.5 hover:bg-[var(--beige)] transition-colors font-bold text-lg">-</button>
+              <span className="px-4 py-1.5 font-bold font-mono">{quantity}</span>
+              <button onClick={() => setQuantity(q => q + 1)} className="px-3 py-1.5 hover:bg-[var(--beige)] transition-colors font-bold text-lg">+</button>
             </div>
 
             {/* Actions */}
             <button 
-              onClick={() => store.addToCart(product, 1)}
+              onClick={() => {
+                store.addToCart(product, quantity);
+                store.setCartOpen(true);
+                toast.success("Added to cart!");
+              }}
               className="w-full border-2 border-foreground text-foreground px-6 py-3 rounded text-sm font-button tracking-widest font-bold transition-colors hover:bg-foreground hover:text-white bg-transparent"
             >
               Add to cart

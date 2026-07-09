@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useStore } from '@/lib/store'
+import { useEffect, useState } from 'react'
+import { useStore, Order } from '@/lib/store'
+import { supabase } from '@/lib/supabase'
 import { Package, Download, Clock, CheckCircle } from 'lucide-react'
 
 export const Route = createFileRoute('/orders')({
@@ -8,6 +10,43 @@ export const Route = createFileRoute('/orders')({
 
 function OrdersComponent() {
   const store = useStore()
+  const [dbOrders, setDbOrders] = useState<Order[]>([])
+  
+  useEffect(() => {
+    if (!store.isLoggedIn || !store.loggedInPhone) return;
+
+    const fetchOrders = async () => {
+      const { data } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('customer_phone', store.loggedInPhone)
+        .order('created_at', { ascending: false });
+        
+      if (data) {
+        // Map DB snake_case names if needed, but they are stored as JSON for items
+        setDbOrders(data as any);
+      }
+    };
+
+    fetchOrders();
+
+    const subscription = supabase
+      .channel('public:orders')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'orders',
+        filter: `customer_phone=eq.${store.loggedInPhone}`
+      }, (payload) => {
+        // On any change, just refetch to ensure consistent state
+        fetchOrders();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(subscription);
+    };
+  }, [store.isLoggedIn, store.loggedInPhone]);
   
   if (!store.isLoggedIn) {
     return (
@@ -24,7 +63,7 @@ function OrdersComponent() {
     <div className="py-16 px-6 max-w-[1000px] mx-auto min-h-[60vh]">
       <h1 className="text-3xl md:text-4xl font-serif text-[var(--brown)] mb-10">My Orders</h1>
       
-      {store.orders.length === 0 ? (
+      {dbOrders.length === 0 ? (
         <div className="text-center py-16 bg-gray-50 rounded-xl border border-gray-100">
           <Package className="w-16 h-16 mx-auto text-gray-300 mb-4" />
           <h2 className="text-xl font-medium text-[var(--brown)] mb-2">No orders yet</h2>
@@ -35,7 +74,7 @@ function OrdersComponent() {
         </div>
       ) : (
         <div className="space-y-6">
-          {store.orders.map(order => (
+          {dbOrders.map(order => (
             <div key={order.id} className="border border-[var(--border)]/40 rounded-xl overflow-hidden bg-white shadow-sm">
               <div className="bg-[var(--cream)]/30 border-b border-[var(--border)]/40 p-4 md:p-6 flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 flex-1">
@@ -45,7 +84,7 @@ function OrdersComponent() {
                   </div>
                   <div>
                     <p className="text-xs text-gray-500 mb-1 uppercase font-bold tracking-wider">Date</p>
-                    <p className="text-sm">{new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <p className="text-sm">{new Date(order.date || (order as any).created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-500 mb-1 uppercase font-bold tracking-wider">Total</p>

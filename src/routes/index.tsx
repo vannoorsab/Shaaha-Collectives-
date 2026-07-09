@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useMemo } from "react";
 import { useStore } from "@/lib/store";
-import { mockProducts, CATEGORIES } from "@/lib/data";
+import { CATEGORIES, Product } from "@/lib/data";
 import { Heart, Search, Star, ArrowRight, X, Eye, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
 
 // Image assets for Homepage
 import editorial1 from "@/assets/editorial-1.jpg";
@@ -22,19 +23,31 @@ function Index() {
   // Fake countdown
   const [timeLeft, setTimeLeft] = useState("2 days 20 hours left");
 
-  // Promo Popup Modal
-  const [showPromoModal, setShowPromoModal] = useState(false);
-
   // Quick View State
   const [quickViewProduct, setQuickViewProduct] = useState<any>(null);
 
+  // Recommendations State
+  const [recommendedProducts, setRecommendedProducts] = useState<Product[]>([]);
+
   useEffect(() => {
-    // Show modal shortly after entering the homepage
-    const timer = setTimeout(() => {
-      setShowPromoModal(true);
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, []);
+    if (!store.isLoggedIn || !store.loggedInPhone) return;
+    const fetchRecommendations = async () => {
+      const { data } = await supabase
+        .from('user_activities')
+        .select('product_id')
+        .eq('user_phone', store.loggedInPhone)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      
+      if (data && data.length > 0) {
+        // Find unique products from recent activities
+        const uniqueIds = Array.from(new Set(data.map(a => a.product_id)));
+        const recs = uniqueIds.map(id => store.products.find(p => p.id === id)).filter(Boolean) as Product[];
+        setRecommendedProducts(recs.slice(0, 4)); // Show max 4
+      }
+    };
+    fetchRecommendations();
+  }, [store.isLoggedIn, store.loggedInPhone]);
 
   // Promo Banner Image Carousel
   const [currentPromoImage, setCurrentPromoImage] = useState(0);
@@ -48,7 +61,7 @@ function Index() {
   }, [promoImages.length]);
 
   const tabbedProducts = useMemo(() => {
-    return mockProducts.filter(p => {
+    return store.products.filter(p => {
       if (productTab === "BEST SELLERS") return p.isBestSeller;
       if (productTab === "NEW ARRIVALS") return p.isNewArrival;
       if (productTab === "TRENDING NOW") return p.isTrending;
@@ -59,30 +72,6 @@ function Index() {
   return (
     <div className="w-full relative pb-16 font-sans">
       
-      {/* Promo Popup Modal */}
-      {showPromoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div onClick={() => setShowPromoModal(false)} className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity" />
-          
-          <div className="relative bg-white border border-[var(--brown)] p-10 sm:p-14 w-full max-w-lg text-center shadow-2xl animate-fade-up">
-            <button onClick={() => setShowPromoModal(false)} className="absolute top-4 right-4 text-[var(--brown)] hover:text-black transition-colors">
-              <X size={20} />
-            </button>
-            <h1 className="font-display text-5xl sm:text-6xl text-[var(--brown)] mb-3">Flat 30% OFF</h1>
-            <p className="text-[11px] tracking-[0.25em] uppercase font-bold text-[var(--brown)]/70 mb-8">LIMITED TIME OFFER.</p>
-            
-            <div className="inline-block border border-red-200/60 rounded-full py-1.5 px-6 mb-10">
-              <p className="text-[12px] font-mono font-bold text-red-600">{timeLeft}</p>
-            </div>
-            
-            <h2 className="font-display text-4xl sm:text-5xl text-[var(--brown)] mb-8">GRAB NOW.</h2>
-            <p className="text-[11px] font-bold tracking-[0.15em] bg-[var(--background)] text-[var(--brown)] py-3.5 px-8 inline-block rounded uppercase cursor-pointer hover:bg-[var(--beige)] transition-colors">
-              USE CODE - NEWLAUNCH30
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Quick View Modal */}
       {quickViewProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -101,10 +90,7 @@ function Index() {
               <div className="text-[10px] tracking-[0.2em] uppercase font-bold text-[var(--rose-gold)] mb-2">{quickViewProduct.category}</div>
               <h2 className="font-display text-3xl sm:text-4xl text-[var(--brown)] mb-4">{quickViewProduct.name}</h2>
               <div className="flex items-end gap-3 mb-6 border-b border-[var(--border)]/30 pb-6">
-                <span className="text-2xl font-bold text-[var(--brown)]">${quickViewProduct.price}</span>
-                {quickViewProduct.originalPrice > quickViewProduct.price && (
-                  <span className="text-sm line-through text-[var(--brown)]/50 mb-1">${quickViewProduct.originalPrice}</span>
-                )}
+                <span className="text-2xl font-bold text-[var(--brown)]">₹{quickViewProduct.price}</span>
               </div>
               <p className="text-sm text-[var(--brown)]/80 leading-relaxed mb-8 font-serif italic">
                 A stunning piece from our exclusive {quickViewProduct.category} collection. Designed for elegance and crafted with precision to elevate your everyday luxury.
@@ -261,12 +247,9 @@ function Index() {
                   <Link to={`/product/${p.id}`} className="font-display text-sm hover:text-[var(--rose-gold)] line-clamp-1">{p.name}</Link>
                   <div className="text-[9px] tracking-wider text-foreground/50 uppercase mt-1 font-bold">{p.category}</div>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)]/20 pt-2.5">
+                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)]/20 pt-2.5">
                   <div className="flex gap-1.5 items-end">
-                    <span className="text-sm font-bold text-[var(--rose-gold)]">${p.price}</span>
-                    {p.originalPrice > p.price && (
-                      <span className="text-[10px] line-through text-foreground/45 mb-0.5">${p.originalPrice}</span>
-                    )}
+                    <span className="text-sm font-bold text-[var(--rose-gold)]">₹{p.price}</span>
                   </div>
                 </div>
               </div>
@@ -281,6 +264,48 @@ function Index() {
           </Link>
         </div>
       </section>
+
+      {/* Recommended for You */}
+      {recommendedProducts.length > 0 && (
+        <section className="py-16 max-w-[1400px] mx-auto px-6 lg:px-10 bg-[var(--cream)]/30 rounded-3xl mb-16">
+          <div className="text-center mb-8">
+            <h2 className="font-display text-3xl sm:text-4xl">Recommended for You</h2>
+            <div className="w-8 h-px bg-[var(--rose-gold)] mx-auto mt-4" />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+            {recommendedProducts.map(p => {
+              const isFav = store.wishlist.includes(p.id);
+              return (
+                <div key={p.id} className="group bg-white rounded-2xl border border-[var(--border)]/40 p-3 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between">
+                  <Link to={`/product/${p.id}`} className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[var(--beige)]/30 mb-4 border border-[var(--border)]/20 block">
+                    <img src={p.img} alt={p.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-103" />
+                    
+                    {/* Heart / Wishlist */}
+                    <button onClick={(e) => { e.preventDefault(); store.toggleWishlist(p.id); }} className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[var(--cream)]/90 flex justify-center items-center hover:bg-[var(--rose-gold)] transition-colors group/btn">
+                      <Heart size={13} className={isFav ? "fill-[var(--rose-gold)] text-[var(--rose-gold)] group-hover/btn:fill-white group-hover/btn:text-white" : "text-black group-hover/btn:text-white"} />
+                    </button>
+                    
+                    <div className="absolute inset-x-3 bottom-3 translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300 flex gap-2">
+                      <button onClick={(e) => { e.preventDefault(); store.addToCart(p); store.setCartOpen(true); }} className="flex-1 bg-white text-black border-2 border-black hover:bg-black hover:text-white text-[9px] uppercase py-2.5 rounded-lg font-bold transition-colors">
+                        Add to cart
+                      </button>
+                    </div>
+                  </Link>
+                  <div>
+                    <Link to={`/product/${p.id}`} className="font-display text-sm hover:text-[var(--rose-gold)] line-clamp-1">{p.name}</Link>
+                    <div className="text-[9px] tracking-wider text-foreground/50 uppercase mt-1 font-bold">{p.category}</div>
+                  </div>
+                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)]/20 pt-2.5">
+                    <div className="flex gap-1.5 items-end">
+                      <span className="text-sm font-bold text-[var(--rose-gold)]">₹{p.price}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Love & Reviews from CX (From Sketch 2) */}
       <section className="bg-[var(--cream)] border-y border-[var(--border)]/35 py-16 text-center">

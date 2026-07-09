@@ -93,6 +93,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
   const [addressFlat, setAddressFlat] = useState("");
   const [addressArea, setAddressArea] = useState("");
   const [addressName, setAddressName] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"Paytm" | "Google Pay" | "PhonePe" | "Cash on Delivery">("Google Pay");
 
   // Mobile Footer Accordion State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -932,6 +933,35 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                   </div>
                 </button>
               </div>
+
+              <div className="mt-8 mb-3 text-sm font-bold">Select Payment Method</div>
+              <div className="grid grid-cols-2 gap-3 mb-6">
+                {["Google Pay", "PhonePe", "Paytm", "Cash on Delivery"].map((method: any) => (
+                  <button 
+                    key={method}
+                    type="button"
+                    onClick={() => setPaymentMethod(method)} 
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${paymentMethod === method ? "border-[var(--rose-gold)] bg-[var(--rose-gold)]/5 text-black font-semibold" : "border-gray-200 text-gray-500 hover:border-gray-300"}`}
+                  >
+                    <span className="text-xs">{method}</span>
+                    {method === "Cash on Delivery" && (
+                      <span className="text-[9px] text-[var(--rose-gold)] mt-1 font-bold">+ ₹50 COD Fee</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              
+              {/* Mini billing summary in drawer */}
+              <div className="border-t border-dashed border-gray-200 pt-4 text-xs space-y-2 text-foreground/75">
+                <div className="flex justify-between"><span>Subtotal:</span><span>₹{store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0)}</span></div>
+                {store.appliedDiscount > 0 && <div className="flex justify-between text-emerald-600"><span>Coupon Discount ({(store.appliedDiscount * 100)}%):</span><span>- ₹{store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0) * store.appliedDiscount}</span></div>}
+                {store.giftWrap && <div className="flex justify-between"><span>Gift Wrap:</span><span>₹99</span></div>}
+                {paymentMethod === "Cash on Delivery" && <div className="flex justify-between text-[var(--rose-gold)] font-semibold"><span>COD Handling Fee:</span><span>₹50</span></div>}
+                <div className="flex justify-between font-bold text-sm text-black border-t border-dashed border-gray-200 pt-2 mt-2">
+                  <span>Grand Total:</span>
+                  <span>₹{store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0) - (store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0) * store.appliedDiscount) + (store.giftWrap ? 99 : 0) + (paymentMethod === "Cash on Delivery" ? 50 : 0)}</span>
+                </div>
+              </div>
             </div>
             
             <div className="p-4 border-t border-[var(--border)]/20 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] bg-white relative z-10 flex gap-3">
@@ -944,7 +974,8 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                 const total = store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
                 const discount = total * store.appliedDiscount;
                 const giftWrapFee = store.giftWrap ? 99 : 0;
-                const finalTotal = total - discount + giftWrapFee;
+                const codCharge = paymentMethod === "Cash on Delivery" ? 50 : 0;
+                const finalTotal = total - discount + giftWrapFee + codCharge;
                 if(!addressName || !addressFlat || !addressArea) {
                   toast.error("Please fill in all required address fields");
                   return;
@@ -957,17 +988,18 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                   state: addressState,
                   pincode: addressPincode,
                   type: addressType
-                });
+                }, paymentMethod);
                 toast.success("Order Placed Successfully!");
                 store.setAddressOpen(false);
                 store.setCartOpen(false);
                 navigate({ to: "/orders" });
               }}>
-                Place Order
+                Place Order (₹{store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0) - (store.cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0) * store.appliedDiscount) + (store.giftWrap ? 99 : 0) + (paymentMethod === "Cash on Delivery" ? 50 : 0)})
               </button>
             </div>
           </div>
         </div>
+      )}
       {/* Promo Banner Popup Modal */}
       {showPromoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

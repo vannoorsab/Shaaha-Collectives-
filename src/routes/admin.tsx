@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { 
-  Package, TrendingUp, Users, Clock, CheckCircle, Search, RefreshCw, X, ChevronDown, ChevronUp, MapPin, Plus, Trash2, Edit
+  Package, TrendingUp, Users, Clock, CheckCircle, Search, RefreshCw, X, ChevronDown, ChevronUp, MapPin, Plus, Trash2, Edit, CreditCard, Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import logoHorizontal from "@/assets/logo-horizontal-transparent.png";
@@ -156,12 +156,69 @@ function OrdersManager() {
       fetchOrders();
     }
   };
+  const [dateFilter, setDateFilter] = useState("All");
+
+  const downloadCSV = () => {
+    if (filteredOrders.length === 0) {
+      toast.error("No orders found to download");
+      return;
+    }
+    const headers = ["Order ID", "Date", "Customer Name", "Phone", "Total Price (INR)", "Status", "Payment Method", "Payment Status", "Items"];
+    const rows = filteredOrders.map(o => {
+      const date = new Date(o.created_at || Date.now()).toLocaleDateString();
+      const name = o.delivery_address?.fullName || "Guest";
+      const phone = o.customer_phone || "";
+      const total = o.total;
+      const status = o.status;
+      const paymentMethod = o.payment_method || o.delivery_address?.paymentMethod || "Google Pay";
+      const paymentStatus = o.payment_status || o.delivery_address?.paymentStatus || "Paid";
+      const itemsStr = o.items?.map((item: any) => `${item.product.name} (Qty: ${item.quantity})`).join("; ") || "";
+      return [
+        o.id,
+        date,
+        `"${name.replace(/"/g, '""')}"`,
+        `"${phone}"`,
+        total,
+        status,
+        paymentMethod,
+        paymentStatus,
+        `"${itemsStr.replace(/"/g, '""')}"`
+      ];
+    });
+    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Shaaha_Orders_Report_${dateFilter === "All" ? "AllTime" : dateFilter}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const filteredOrders = orders.filter(o => {
     const matchesSearch = o.id.toLowerCase().includes(search.toLowerCase()) || 
                           (o.customer_phone && o.customer_phone.includes(search)) ||
                           (o.delivery_address && o.delivery_address.fullName?.toLowerCase().includes(search.toLowerCase()));
     const matchesStatus = statusFilter === "All" || o.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    
+    let matchesDate = true;
+    if (dateFilter !== "All") {
+      const now = new Date();
+      const oDate = new Date(o.created_at || Date.now());
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      
+      if (dateFilter === "Today") {
+        matchesDate = oDate >= todayStart;
+      } else if (dateFilter === "Week") {
+        const weekStart = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
+        matchesDate = oDate >= weekStart;
+      } else if (dateFilter === "Month") {
+        const monthStart = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+        matchesDate = oDate >= monthStart;
+      }
+    }
+    return matchesSearch && matchesStatus && matchesDate;
   });
 
   const totalRevenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
@@ -226,16 +283,35 @@ function OrdersManager() {
                 className="pl-9 pr-4 py-2 text-sm border border-[var(--border)]/40 rounded-full focus:outline-none focus:border-[var(--rose-gold)] w-64"
               />
             </div>
-            <select 
+             <select 
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="py-2 pl-3 pr-8 text-sm border border-[var(--border)]/40 rounded-full focus:outline-none focus:border-[var(--rose-gold)] bg-transparent"
+              className="py-2 pl-3 pr-8 text-sm border border-[var(--border)]/40 rounded-full focus:outline-none focus:border-[var(--rose-gold)] bg-transparent font-medium"
             >
               <option value="All">All Status</option>
               <option value="Processing">Processing</option>
               <option value="Shipped">Shipped</option>
               <option value="Delivered">Delivered</option>
             </select>
+            
+            <select 
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="py-2 pl-3 pr-8 text-sm border border-[var(--border)]/40 rounded-full focus:outline-none focus:border-[var(--rose-gold)] bg-transparent font-medium"
+            >
+              <option value="All">All Time</option>
+              <option value="Today">Today</option>
+              <option value="Week">This Week</option>
+              <option value="Month">This Month</option>
+            </select>
+
+            <button 
+              onClick={downloadCSV}
+              className="px-4 py-2 text-sm bg-[var(--rose-gold)] hover:bg-[var(--brown)] text-white font-bold rounded-full flex items-center gap-2 transition-colors cursor-pointer"
+              title="Download Filtered Report"
+            >
+              <Download size={14} /> Export CSV
+            </button>
             <button onClick={fetchOrders} className="p-2 border border-[var(--border)]/40 rounded-full hover:bg-gray-50 flex items-center gap-2 text-xs font-bold">
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             </button>
@@ -337,12 +413,25 @@ function OrdersManager() {
                                 {order.delivery_address ? (
                                   <div className="text-sm text-foreground/80 space-y-1">
                                     <p className="font-medium text-black">{order.delivery_address.fullName}</p>
-                                    <p>{order.delivery_address.streetAddress}</p>
+                                    <p>{order.delivery_address.flat || ""}{order.delivery_address.flat && ", "}{order.delivery_address.area || order.delivery_address.streetAddress || ""}</p>
                                     <p>{order.delivery_address.city}, {order.delivery_address.state} {order.delivery_address.pincode}</p>
                                   </div>
                                 ) : (
                                   <p className="text-sm text-foreground/50">No address provided.</p>
                                 )}
+
+                                <h4 className="text-xs font-bold uppercase tracking-widest text-foreground/50 mt-6 mb-3 flex items-center gap-2">
+                                  <CreditCard size={14} /> Payment Details
+                                </h4>
+                                <div className="text-sm text-foreground/80 space-y-1 bg-gray-50 p-3 rounded-lg border">
+                                  <p><span className="font-medium text-black">Payment Method:</span> {order.payment_method || order.delivery_address?.paymentMethod || "Google Pay"}</p>
+                                  <p className="flex items-center gap-2">
+                                    <span className="font-medium text-black">Payment Status:</span> 
+                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${order.payment_status === 'Paid' || order.delivery_address?.paymentStatus === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                                      {order.payment_status || order.delivery_address?.paymentStatus || "Paid"}
+                                    </span>
+                                  </p>
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -365,7 +454,7 @@ function ProductsManager() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
 
   const defaultForm = {
     id: `p${Math.floor(Math.random()*10000)}`,
@@ -375,6 +464,7 @@ function ProductsManager() {
     tag: 'New',
     description: '',
     img: '', // Uploaded dynamically
+    images: [],
     isTrending: false,
     isNewArrival: true,
     isBestSeller: false,
@@ -409,42 +499,48 @@ function ProductsManager() {
   };
 
   const handleEdit = (product: any) => {
-    setFormData(product);
+    setFormData({
+      ...product,
+      images: Array.isArray(product.images) ? product.images : (product.img ? [product.img] : [])
+    });
     setIsEditing(product.id);
     setShowAddForm(true);
-    setSelectedImage(null);
+    setSelectedImages([]);
   };
 
   const resetForm = () => {
     setFormData({ ...defaultForm, id: `p${Math.floor(Math.random()*10000)}` });
     setIsEditing(null);
     setShowAddForm(false);
-    setSelectedImage(null);
+    setSelectedImages([]);
   };
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     
-    let imageUrl = formData.img;
+    const uploadedUrls: string[] = [];
 
-    // Handle Image Upload
-    if (selectedImage) {
-      const fileExt = selectedImage.name.split('.').pop();
+    // Handle Uploading Multiple Selected Images
+    for (const file of selectedImages) {
+      const fileExt = file.name.split('.').pop();
       const fileName = `${Math.random()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from('product-images')
-        .upload(fileName, selectedImage);
+        .upload(fileName, file);
 
       if (uploadError) {
-        toast.error("Failed to upload image: " + uploadError.message);
-        setLoading(false);
-        return;
+        toast.error("Failed to upload image " + file.name + ": " + uploadError.message);
+        continue;
       }
       
       const { data: publicUrlData } = supabase.storage.from('product-images').getPublicUrl(fileName);
-      imageUrl = publicUrlData.publicUrl;
+      uploadedUrls.push(publicUrlData.publicUrl);
     }
+
+    const existingImages = Array.isArray(formData.images) ? formData.images : (formData.img ? [formData.img] : []);
+    const finalImages = [...existingImages, ...uploadedUrls];
+    const mainImg = finalImages[0] || '/assets/product-1.jpg';
 
     const newProduct = {
       ...formData,
@@ -453,8 +549,8 @@ function ProductsManager() {
       isNewArrival: Boolean(formData.isNewArrival),
       isBestSeller: Boolean(formData.isBestSeller),
       isTrending: Boolean(formData.isTrending),
-      img: imageUrl || '/assets/product-1.jpg',
-      images: [imageUrl || '/assets/product-1.jpg']
+      img: mainImg,
+      images: finalImages
     };
 
     if (isEditing) {
@@ -516,24 +612,64 @@ function ProductsManager() {
               <input required type="number" name="price" value={formData.price} onChange={handleInputChange} className="w-full border border-[var(--border)] p-3 rounded-lg" />
             </div>
             
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold uppercase tracking-wider mb-2">Product Image Upload</label>
-              <div className="border-2 border-dashed border-[var(--border)] rounded-lg p-6 flex flex-col items-center justify-center bg-gray-50 relative overflow-hidden">
-                {selectedImage || formData.img ? (
-                  <div className="flex items-center gap-4">
-                    <img src={selectedImage ? URL.createObjectURL(selectedImage) : formData.img} className="w-20 h-20 object-cover rounded-md shadow-sm" />
-                    <span className="text-sm font-medium">{selectedImage ? selectedImage.name : 'Current Image'}</span>
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500">Drag & drop an image or click to browse</p>
-                )}
+             <div className="md:col-span-2">
+              <label className="block text-xs font-bold uppercase tracking-wider mb-2">Product Images (Upload Multiple)</label>
+              
+              {/* Drop/Browse Zone */}
+              <div className="border-2 border-dashed border-[var(--border)] rounded-lg p-6 flex flex-col items-center justify-center bg-gray-50 relative min-h-[120px]">
+                <p className="text-sm text-gray-500 font-medium">Drag & drop images here or click to browse</p>
+                <p className="text-[10px] text-gray-400 mt-1">Supports multiple image uploads</p>
                 <input 
                   type="file" 
+                  multiple
                   accept="image/*"
-                  onChange={(e) => e.target.files && setSelectedImage(e.target.files[0])}
+                  onChange={(e) => e.target.files && setSelectedImages(prev => [...prev, ...Array.from(e.target.files!)])}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
               </div>
+
+              {/* Thumbnails grid */}
+              {((formData.images && formData.images.length > 0) || selectedImages.length > 0) && (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-4 mt-4 bg-gray-50 p-4 rounded-lg border">
+                  
+                  {/* Existing Images */}
+                  {formData.images?.map((url: string, idx: number) => (
+                    <div key={`existing-${idx}`} className="relative aspect-square rounded-md overflow-hidden bg-white border shadow-sm group">
+                      <img src={url} alt={`Existing ${idx}`} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <button 
+                          type="button" 
+                          onClick={() => setFormData((prev: any) => ({ ...prev, images: prev.images.filter((_: any, i: number) => i !== idx) }))}
+                          className="bg-red-500 text-white p-1 rounded-full hover:bg-red-600 transition-colors"
+                          title="Remove image"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <span className="absolute bottom-1 left-1 bg-black/60 text-white text-[8px] px-1 rounded">Saved</span>
+                    </div>
+                  ))}
+
+                  {/* Selected Local Images */}
+                  {selectedImages.map((file: File, idx: number) => (
+                    <div key={`local-${idx}`} className="relative aspect-square rounded-md overflow-hidden bg-white border shadow-sm group">
+                      <img src={URL.createObjectURL(file)} alt={`New ${idx}`} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <button 
+                          type="button" 
+                          onClick={() => setSelectedImages(prev => prev.filter((_, i) => i !== idx))}
+                          className="bg-red-500 text-white p-1 rounded-full hover:bg-red-600 transition-colors"
+                          title="Remove image"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <span className="absolute bottom-1 left-1 bg-blue-600 text-white text-[8px] px-1 rounded">New</span>
+                    </div>
+                  ))}
+
+                </div>
+              )}
             </div>
 
              <div className="md:col-span-2">

@@ -50,7 +50,7 @@ interface StoreState {
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
   applyPromo: (code: string) => void;
-  placeOrder: (total: number, address?: any) => string;
+  placeOrder: (total: number, address?: any, paymentMethod?: string) => string;
   
   toggleWishlist: (productId: string) => void;
   
@@ -165,7 +165,7 @@ export const useStore = create<StoreState>()(
         set({ couponCode: "", appliedDiscount: 0 });
       },
       
-      placeOrder: (total, address) => {
+      placeOrder: (total, address, paymentMethod = "Google Pay") => {
         const { cart } = get();
         const orderId = "ORD" + Math.floor(Math.random() * 1000000);
         
@@ -175,7 +175,13 @@ export const useStore = create<StoreState>()(
           total: total,
           status: "Processing",
           items: cart,
-          delivery_address: address,
+          delivery_address: {
+            ...address,
+            paymentMethod: paymentMethod,
+            paymentStatus: paymentMethod === "Cash on Delivery" ? "Pending" : "Paid"
+          },
+          payment_method: paymentMethod,
+          payment_status: paymentMethod === "Cash on Delivery" ? "Pending" : "Paid",
           customer_phone: get().loggedInPhone
         }).then();
         

@@ -144,6 +144,34 @@ function GlobalLayout({ children }: { children: ReactNode }) {
     store.fetchProducts();
   }, []);
 
+  const [showPromoModal, setShowPromoModal] = useState(false);
+
+  useEffect(() => {
+    const isAdmin = window.location.pathname.startsWith("/admin");
+    if (isAdmin) return;
+
+    const hasSeen = sessionStorage.getItem("hasSeenPromo");
+    if (!hasSeen) {
+      const timer = setTimeout(() => {
+        setShowPromoModal(true);
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const handleGrabNow = () => {
+    setShowPromoModal(false);
+    sessionStorage.setItem("hasSeenPromo", "true");
+    store.applyPromo("NEWLAUNC");
+    toast.success("Coupon 'NEWLAUNC' applied! 30% discount is active.");
+    navigate({ to: "/collections" });
+  };
+
+  const handleClosePromo = () => {
+    setShowPromoModal(false);
+    sessionStorage.setItem("hasSeenPromo", "true");
+  };
+
   const router = useRouter();
   const isAdminRoute = router.state.location.pathname.startsWith('/admin');
 
@@ -938,6 +966,40 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                 Place Order
               </button>
             </div>
+          </div>
+        </div>
+      {/* Promo Banner Popup Modal */}
+      {showPromoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div onClick={handleClosePromo} className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity" />
+          <div className="relative w-full max-w-md bg-[#0f0e0c] border border-[var(--rose-gold)]/30 rounded-2xl p-8 shadow-2xl animate-fade-up text-center overflow-hidden">
+            {/* Background elements */}
+            <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-[var(--rose-gold)]/10 blur-3xl pointer-events-none"></div>
+            <div className="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-[var(--rose-gold)]/10 blur-3xl pointer-events-none"></div>
+            
+            <button onClick={handleClosePromo} className="absolute top-4 right-4 p-1 text-gray-500 hover:text-white transition-colors" aria-label="Close promotion dialog">
+              <X size={18} />
+            </button>
+            
+            <div className="text-amber-400 text-3xl mb-3 flex justify-center">✨</div>
+            <h3 className="text-[var(--rose-gold)] uppercase tracking-[0.3em] text-[10px] font-bold mb-2">Exclusive Launch Offer</h3>
+            <h2 className="text-white font-display text-4xl mb-4 font-bold tracking-tight">Flat 30% OFF</h2>
+            
+            <p className="text-gray-300 text-xs leading-relaxed mb-6 font-serif italic max-w-sm mx-auto">
+              Celebrate our grand launch! Elevate your luxury with our handcrafted necklace sets, earrings, and rings. Use the code at checkout or click below to grab the discount now.
+            </p>
+            
+            <div className="inline-block bg-[var(--rose-gold)]/10 border border-[var(--rose-gold)]/30 px-6 py-2.5 rounded-lg font-mono text-[var(--rose-gold)] font-bold text-sm tracking-widest mb-8 select-all">
+              NEWLAUNC
+            </div>
+            
+            <button onClick={handleGrabNow} className="w-full bg-[var(--rose-gold)] hover:bg-white hover:text-black text-white text-xs font-bold font-button uppercase py-4 rounded-xl tracking-widest transition-all shadow-lg font-bold">
+              GRAB NOW
+            </button>
+            
+            <button onClick={handleClosePromo} className="mt-4 block text-[9px] text-gray-500 hover:text-gray-300 uppercase tracking-widest font-bold mx-auto">
+              No thanks, I'll browse first
+            </button>
           </div>
         </div>
       )}

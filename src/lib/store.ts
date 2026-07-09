@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { Product } from "./data";
 import { toast } from "sonner";
+import { supabase } from "./supabase";
 
 export interface CartItem {
   product: Product;
@@ -139,6 +140,17 @@ export const useStore = create<StoreState>((set, get) => ({
       appliedDiscount: 0,
       addressOpen: false,
     }));
+    
+    // Async push to Supabase
+    supabase.from('orders').insert({
+      id: newOrder.id,
+      customer_phone: get().loggedInPhone || "Guest",
+      total: total,
+      status: newOrder.status,
+      items: newOrder.items
+    }).then(({ error }) => {
+      if (error) console.error("Error saving order to Supabase:", error);
+    });
     
     toast.success("Order Placed Successfully!");
     return newOrder.id;

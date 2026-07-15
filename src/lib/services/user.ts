@@ -16,6 +16,7 @@ export interface UserProfile {
   phone: string;
   email?: string;
   full_name?: string;
+  secure_pin?: string;
   created_at: string;
   last_login?: string;
 }
@@ -39,13 +40,14 @@ export const userService = {
   },
 
   /**
-   * Create a new user profile.
+   * Create a new user profile with a secure PIN hash.
    */
-  async createUser(phone: string): Promise<UserProfile | null> {
+  async createUser(phone: string, pinHash: string): Promise<UserProfile | null> {
     const { data, error } = await dbClient
       .from("profiles")
       .insert({
         phone: phone,
+        secure_pin: pinHash,
         created_at: new Date().toISOString(),
         last_login: new Date().toISOString()
       })
@@ -70,6 +72,20 @@ export const userService = {
 
     if (error) {
       console.error(`Error updating last login for user ${id}:`, error);
+    }
+  },
+
+  /**
+   * Register a PIN if it's missing (for legacy profiles).
+   */
+  async registerPinIfMissing(id: string, pinHash: string): Promise<void> {
+    const { error } = await dbClient
+      .from("profiles")
+      .update({ secure_pin: pinHash })
+      .eq("id", id);
+
+    if (error) {
+      console.error(`Error registering PIN for user ${id}:`, error);
     }
   },
 

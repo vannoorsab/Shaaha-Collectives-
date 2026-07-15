@@ -101,3 +101,15 @@ export async function verifyJWT(token: string): Promise<any | null> {
     return null;
   }
 }
+
+/**
+ * Computes a secure SHA-256 hash of a 4-digit PIN using standard Web Crypto.
+ */
+export async function hashPin(pin: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(pin);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}

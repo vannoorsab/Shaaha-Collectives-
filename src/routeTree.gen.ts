@@ -30,8 +30,7 @@ import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
 import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
-import { Route as ApiAuthVerifyOtpRouteImport } from './routes/api/auth/verify-otp'
-import { Route as ApiAuthSendOtpRouteImport } from './routes/api/auth/send-otp'
+import { Route as ApiAuthLoginPinRouteImport } from './routes/api/auth/login-pin'
 
 const TribeRoute = TribeRouteImport.update({
   id: '/tribe',
@@ -138,14 +137,9 @@ const InvoiceIdRoute = InvoiceIdRouteImport.update({
   path: '/invoice/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthVerifyOtpRoute = ApiAuthVerifyOtpRouteImport.update({
-  id: '/api/auth/verify-otp',
-  path: '/api/auth/verify-otp',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthSendOtpRoute = ApiAuthSendOtpRouteImport.update({
-  id: '/api/auth/send-otp',
-  path: '/api/auth/send-otp',
+const ApiAuthLoginPinRoute = ApiAuthLoginPinRouteImport.update({
+  id: '/api/auth/login-pin',
+  path: '/api/auth/login-pin',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -171,8 +165,7 @@ export interface FileRoutesByFullPath {
   '/product/$id': typeof ProductIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/api/auth/send-otp': typeof ApiAuthSendOtpRoute
-  '/api/auth/verify-otp': typeof ApiAuthVerifyOtpRoute
+  '/api/auth/login-pin': typeof ApiAuthLoginPinRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -196,8 +189,7 @@ export interface FileRoutesByTo {
   '/product/$id': typeof ProductIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/api/auth/send-otp': typeof ApiAuthSendOtpRoute
-  '/api/auth/verify-otp': typeof ApiAuthVerifyOtpRoute
+  '/api/auth/login-pin': typeof ApiAuthLoginPinRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -222,8 +214,7 @@ export interface FileRoutesById {
   '/product/$id': typeof ProductIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
-  '/api/auth/send-otp': typeof ApiAuthSendOtpRoute
-  '/api/auth/verify-otp': typeof ApiAuthVerifyOtpRoute
+  '/api/auth/login-pin': typeof ApiAuthLoginPinRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -249,8 +240,7 @@ export interface FileRouteTypes {
     | '/product/$id'
     | '/sign-in/$'
     | '/sign-up/$'
-    | '/api/auth/send-otp'
-    | '/api/auth/verify-otp'
+    | '/api/auth/login-pin'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -274,8 +264,7 @@ export interface FileRouteTypes {
     | '/product/$id'
     | '/sign-in/$'
     | '/sign-up/$'
-    | '/api/auth/send-otp'
-    | '/api/auth/verify-otp'
+    | '/api/auth/login-pin'
   id:
     | '__root__'
     | '/'
@@ -299,8 +288,7 @@ export interface FileRouteTypes {
     | '/product/$id'
     | '/sign-in/$'
     | '/sign-up/$'
-    | '/api/auth/send-otp'
-    | '/api/auth/verify-otp'
+    | '/api/auth/login-pin'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -325,8 +313,7 @@ export interface RootRouteChildren {
   ProductIdRoute: typeof ProductIdRoute
   SignInSplatRoute: typeof SignInSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
-  ApiAuthSendOtpRoute: typeof ApiAuthSendOtpRoute
-  ApiAuthVerifyOtpRoute: typeof ApiAuthVerifyOtpRoute
+  ApiAuthLoginPinRoute: typeof ApiAuthLoginPinRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -478,18 +465,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvoiceIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auth/verify-otp': {
-      id: '/api/auth/verify-otp'
-      path: '/api/auth/verify-otp'
-      fullPath: '/api/auth/verify-otp'
-      preLoaderRoute: typeof ApiAuthVerifyOtpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/send-otp': {
-      id: '/api/auth/send-otp'
-      path: '/api/auth/send-otp'
-      fullPath: '/api/auth/send-otp'
-      preLoaderRoute: typeof ApiAuthSendOtpRouteImport
+    '/api/auth/login-pin': {
+      id: '/api/auth/login-pin'
+      path: '/api/auth/login-pin'
+      fullPath: '/api/auth/login-pin'
+      preLoaderRoute: typeof ApiAuthLoginPinRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -517,8 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductIdRoute: ProductIdRoute,
   SignInSplatRoute: SignInSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
-  ApiAuthSendOtpRoute: ApiAuthSendOtpRoute,
-  ApiAuthVerifyOtpRoute: ApiAuthVerifyOtpRoute,
+  ApiAuthLoginPinRoute: ApiAuthLoginPinRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

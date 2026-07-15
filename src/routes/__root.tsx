@@ -126,24 +126,12 @@ function GlobalLayout({ children }: { children: ReactNode }) {
 
   const [phoneNo, setPhoneNo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [showOtpField, setShowOtpField] = useState(false);
-  const [otpVal, setOtpVal] = useState("");
-  
-  const [cooldown, setCooldown] = useState(0);
+  const [pinVal, setPinVal] = useState("");
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => {
-      setCooldown((prev) => prev - 1);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
-
-  useEffect(() => {
     if (!store.loginOpen) {
-      setShowOtpField(false);
-      setOtpVal("");
+      setPinVal("");
     }
   }, [store.loginOpen]);
   const [notifyConsent, setNotifyConsent] = useState(true);
@@ -214,79 +202,37 @@ function GlobalLayout({ children }: { children: ReactNode }) {
       toast.error("Enter a valid 10-digit mobile number.");
       return;
     }
+    if (pinVal.length !== 4 || /\D/.test(pinVal)) {
+      toast.error("Enter a valid 4-digit numeric PIN.");
+      return;
+    }
     
     setIsAuthLoading(true);
 
     try {
-      if (!showOtpField) {
-        const res = await fetch("/api/auth/send-otp", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ phone: phoneNo })
-        });
-
-        const data = await res.json();
-        if (res.ok && data.success) {
-          setShowOtpField(true);
-          setCooldown(30);
-          toast.success(data.message || "OTP code sent successfully!");
-        } else {
-          toast.error(data.message || "Failed to send OTP. Please try again.");
-        }
-      } else {
-        const res = await fetch("/api/auth/verify-otp", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ phone: phoneNo, otp: otpVal })
-        });
-
-        const data = await res.json();
-        if (res.ok && data.success) {
-          await store.login(phoneNo);
-          setShowOtpField(false);
-          setOtpVal("");
-          toast.success("Logged in successfully!");
-
-          if (store.intentToCheckout) {
-            store.setIntentToCheckout(false);
-            store.setAddressOpen(true);
-          }
-        } else {
-          toast.error(data.message || "Invalid OTP code. Please try again.");
-        }
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Network error. Please check your internet connection.");
-    } finally {
-      setIsAuthLoading(false);
-    }
-  };
-
-  const handleResendOtp = async () => {
-    if (cooldown > 0) return;
-    setIsAuthLoading(true);
-    try {
-      const res = await fetch("/api/auth/send-otp", {
+      const res = await fetch("/api/auth/login-pin", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ phone: phoneNo })
+        body: JSON.stringify({ phone: phoneNo, pin: pinVal })
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setCooldown(30);
-        toast.success(data.message || "OTP code resent successfully!");
+        await store.login(phoneNo);
+        setPinVal("");
+        toast.success(data.message || "Logged in successfully!");
+
+        if (store.intentToCheckout) {
+          store.setIntentToCheckout(false);
+          store.setAddressOpen(true);
+        }
       } else {
-        toast.error(data.message || "Failed to resend OTP.");
+        toast.error(data.message || "Authentication failed. Please check your PIN.");
       }
     } catch (err: any) {
-      toast.error("Network error. Please try again.");
+      toast.error(err.message || "Network error. Please check your internet connection.");
     } finally {
       setIsAuthLoading(false);
     }
@@ -1580,42 +1526,44 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               ✨ Unlock multiple discount ✨
             </div>
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              {!showOtpField ? (
-                <div>
-                  <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
-                    Enter Ph No.
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-mono text-foreground/50 border-r border-[var(--border)]/40 pr-2.5">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      required
-                      maxLength={10}
-                      value={phoneNo}
-                      onChange={(e) => setPhoneNo(e.target.value.replace(/\D/g, ""))}
-                      placeholder="XXXXXXXXXX"
-                      className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 pl-16 pr-4 text-xs font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
-                    Enter 4-Digit OTP
-                  </label>
+              <div>
+                <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
+                  Enter Ph No.
+                </label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-mono text-foreground/50 border-r border-[var(--border)]/40 pr-2.5">
+                    +91
+                  </span>
                   <input
-                    type="text"
+                    type="tel"
                     required
-                    maxLength={4}
-                    value={otpVal}
-                    onChange={(e) => setOtpVal(e.target.value.replace(/\D/g, ""))}
-                    placeholder="XXXX"
-                    className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 px-4 text-center text-sm font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
+                    maxLength={10}
+                    value={phoneNo}
+                    onChange={(e) => setPhoneNo(e.target.value.replace(/\D/g, ""))}
+                    placeholder="XXXXXXXXXX"
+                    className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 pl-16 pr-4 text-xs font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
                   />
                 </div>
-              )}
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
+                  Enter 4-Digit Secure PIN
+                </label>
+                <input
+                  type="password"
+                  required
+                  maxLength={4}
+                  value={pinVal}
+                  onChange={(e) => setPinVal(e.target.value.replace(/\D/g, ""))}
+                  placeholder="••••"
+                  className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 px-4 text-center text-sm font-mono tracking-[0.4em] focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30 placeholder:tracking-normal"
+                />
+                <p className="text-[9px] text-foreground/50 mt-1.5 text-center font-sans">
+                  First login? The PIN you enter now will be saved for future sign-ins!
+                </p>
+              </div>
+
               <label className="flex gap-2.5 cursor-pointer select-none text-left">
                 <input
                   type="checkbox"
@@ -1637,26 +1585,11 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                     <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
                     Processing...
                   </span>
-                ) : showOtpField ? (
-                  "Verify & Login"
                 ) : (
-                  "Send OTP"
+                  "Login / Sign Up"
                 )}
               </button>
             </form>
-            {showOtpField && (
-              <div className="text-[10px] text-foreground/50 mt-3 text-center font-sans flex items-center justify-center gap-1">
-                Didn't receive the code?{" "}
-                <button
-                  type="button"
-                  disabled={cooldown > 0 || isAuthLoading}
-                  onClick={handleResendOtp}
-                  className="text-[var(--rose-gold)] font-bold hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
-                >
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
-                </button>
-              </div>
-            )}
             <div className="relative my-5 text-center">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-[var(--border)]/30"></div>

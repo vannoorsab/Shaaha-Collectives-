@@ -227,7 +227,12 @@ export const useStore = create<StoreState>()(
         }
       },
       
-      logout: () => set({ isLoggedIn: false, loggedInPhone: "" }),
+      logout: () => {
+        if (typeof document !== "undefined") {
+          document.cookie = "shaaha_auth_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+        }
+        set({ isLoggedIn: false, loggedInPhone: "" });
+      },
       
       setIntentToCheckout: (intent) => set({ intentToCheckout: intent }),
       toggleGiftWrap: () => set({ giftWrap: !get().giftWrap }),

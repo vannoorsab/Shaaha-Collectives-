@@ -123,6 +123,14 @@ function OrdersComponent() {
               </div>
             </div>
           ))}
+          <div className="mt-10 text-center">
+            <Link
+              to="/collections"
+              className="bg-[var(--rose-gold)] hover:bg-[var(--brown)] text-white px-8 py-3.5 rounded-full font-button text-xs uppercase font-bold tracking-widest transition-colors inline-block cursor-pointer shadow-md"
+            >
+              Continue Shopping
+            </Link>
+          </div>
         </div>
       )}
     </div>

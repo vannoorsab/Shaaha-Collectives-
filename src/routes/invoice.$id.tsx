@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { useStore } from '@/lib/store'
+import { supabase } from '@/lib/supabase'
 import { Printer, ArrowLeft } from 'lucide-react'
 import logoHorizontal from "@/assets/logo-horizontal-transparent.png"
 
@@ -10,7 +12,46 @@ export const Route = createFileRoute('/invoice/$id')({
 function InvoiceComponent() {
   const { id } = Route.useParams()
   const store = useStore()
-  const order = store.orders.find(o => o.id === id)
+  const [order, setOrder] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchOrder = async () => {
+      setLoading(true)
+      // Check if it's in store first (as a quick cache)
+      const cached = store.orders.find(o => o.id === id)
+      if (cached) {
+        setOrder(cached)
+        setLoading(false)
+        return
+      }
+
+      // If not, fetch from Supabase
+      const { data } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle()
+
+      if (data) {
+        setOrder({
+          ...data,
+          date: data.date || data.created_at
+        })
+      }
+      setLoading(false)
+    }
+
+    fetchOrder()
+  }, [id])
+
+  if (loading) {
+    return (
+      <div className="py-24 text-center">
+        <h1 className="text-xl font-display text-[var(--brown)] animate-pulse">Loading Invoice...</h1>
+      </div>
+    )
+  }
 
   if (!order) {
     return (

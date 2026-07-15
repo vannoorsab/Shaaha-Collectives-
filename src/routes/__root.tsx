@@ -1,4 +1,3 @@
-import { ClerkProvider, Show, SignInButton, UserButton, useUser } from "@clerk/tanstack-react-start";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -114,10 +113,8 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <ClerkProvider>
-          {children}
-          <Scripts />
-        </ClerkProvider>
+        {children}
+        <Scripts />
       </body>
     </html>
   );
@@ -127,25 +124,28 @@ function GlobalLayout({ children }: { children: ReactNode }) {
   const store = useStore();
   const navigate = useNavigate();
 
-  const { isLoaded, isSignedIn, user } = useUser();
-
-  useEffect(() => {
-    if (isLoaded) {
-      if (isSignedIn && user) {
-        const phone = user.primaryPhoneNumber?.phoneNumber || user.primaryEmailAddress?.emailAddress || user.id;
-        if (!store.isLoggedIn || store.loggedInPhone !== phone) {
-          store.login(phone);
-        }
-      } else {
-        if (store.isLoggedIn && store.loggedInPhone !== "9876543210") {
-          store.logout();
-        }
-      }
-    }
-  }, [isLoaded, isSignedIn, user]);
-
   const [phoneNo, setPhoneNo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showOtpField, setShowOtpField] = useState(false);
+  const [otpVal, setOtpVal] = useState("");
+  
+  const [cooldown, setCooldown] = useState(0);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  useEffect(() => {
+    if (!store.loginOpen) {
+      setShowOtpField(false);
+      setOtpVal("");
+    }
+  }, [store.loginOpen]);
   const [notifyConsent, setNotifyConsent] = useState(true);
   const [rulesAccepted, setRulesAccepted] = useState(true);
   const [summaryExpanded, setSummaryExpanded] = useState(true);
@@ -161,7 +161,17 @@ function GlobalLayout({ children }: { children: ReactNode }) {
   const [paymentMethod, setPaymentMethod] = useState<
     "Paytm" | "Google Pay" | "PhonePe" | "Cash on Delivery"
   >("Google Pay");
+  const [addressEmail, setAddressEmail] = useState("");
 
+  useEffect(() => {
+    if (store.isLoggedIn) {
+      if (store.loggedInPhone && store.loggedInPhone.includes("@")) {
+        setAddressEmail(store.loggedInPhone);
+      }
+    } else {
+      setAddressEmail("");
+    }
+  }, [store.isLoggedIn, store.loggedInPhone]);
   // Mobile Footer Accordion State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileQuickLinksOpen, setMobileQuickLinksOpen] = useState(false);
@@ -194,7 +204,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
     }
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rulesAccepted) {
       toast.error("You must accept all rules & conditions.");
@@ -204,10 +214,81 @@ function GlobalLayout({ children }: { children: ReactNode }) {
       toast.error("Enter a valid 10-digit mobile number.");
       return;
     }
-    store.login(phoneNo);
-    if (store.intentToCheckout) {
-      store.setIntentToCheckout(false);
-      store.setAddressOpen(true);
+    
+    setIsAuthLoading(true);
+
+    try {
+      if (!showOtpField) {
+        const res = await fetch("/api/auth/send-otp", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ phone: phoneNo })
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setShowOtpField(true);
+          setCooldown(30);
+          toast.success(data.message || "OTP code sent successfully!");
+        } else {
+          toast.error(data.message || "Failed to send OTP. Please try again.");
+        }
+      } else {
+        const res = await fetch("/api/auth/verify-otp", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ phone: phoneNo, otp: otpVal })
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          await store.login(phoneNo);
+          setShowOtpField(false);
+          setOtpVal("");
+          toast.success("Logged in successfully!");
+
+          if (store.intentToCheckout) {
+            store.setIntentToCheckout(false);
+            store.setAddressOpen(true);
+          }
+        } else {
+          toast.error(data.message || "Invalid OTP code. Please try again.");
+        }
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Network error. Please check your internet connection.");
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (cooldown > 0) return;
+    setIsAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ phone: phoneNo })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCooldown(30);
+        toast.success(data.message || "OTP code resent successfully!");
+      } else {
+        toast.error(data.message || "Failed to resend OTP.");
+      }
+    } catch (err: any) {
+      toast.error("Network error. Please try again.");
+    } finally {
+      setIsAuthLoading(false);
     }
   };
 
@@ -814,17 +895,12 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                 >
                   MY ORDERS <Package size={12} className="text-white" />
                 </Link>
-                <Show when="signed-in">
-                  <UserButton afterSignOutUrl="/" />
-                </Show>
-                <Show when="signed-out">
-                  <button
-                    onClick={() => store.logout()}
-                    className="hidden lg:flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white px-3 py-2.5 text-[10px] uppercase tracking-widest font-bold transition-colors cursor-pointer"
-                  >
-                    Logout
-                  </button>
-                </Show>
+                <button
+                  onClick={() => store.logout()}
+                  className="hidden lg:flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 text-[10px] uppercase tracking-widest font-bold transition-colors cursor-pointer"
+                >
+                  Logout
+                </button>
               </div>
             ) : (
               <button
@@ -1369,26 +1445,13 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               <button
                 onClick={handleCheckout}
                 disabled={store.cart.length === 0}
-                className="w-full bg-[#f06292] text-white py-3 rounded-lg font-bold text-[14px] disabled:opacity-50 flex flex-col items-center justify-center hover:bg-[#e91e63] transition-colors mb-2"
+                className="w-full bg-[#f06292] text-white py-3.5 rounded-lg font-bold text-[14px] disabled:opacity-50 flex flex-col items-center justify-center hover:bg-[#e91e63] transition-colors"
               >
                 <span>CHECKOUT NOW</span>
                 <span className="text-[9px] font-normal tracking-wide">
                   Get Exclusive Cashback Rewards on Wallets
                 </span>
               </button>
-              <button
-                onClick={handleCheckout}
-                disabled={store.cart.length === 0}
-                className="w-full bg-[#fce4ec] text-black py-2.5 rounded-lg font-bold text-[13px] disabled:opacity-50 hover:bg-[#f8bbd0] transition-colors"
-              >
-                International Order
-              </button>
-              <div className="text-center text-[9px] text-foreground/50 mt-3 flex items-center justify-center gap-1">
-                Powered by{" "}
-                <span className="font-bold text-foreground/80 flex items-center">
-                  <div className="w-3 h-3 bg-blue-500 rounded-sm mr-1"></div>GoKwik
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -1517,25 +1580,42 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               ✨ Unlock multiple discount ✨
             </div>
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div>
-                <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
-                  Enter Ph No.
-                </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-mono text-foreground/50 border-r border-[var(--border)]/40 pr-2.5">
-                    +91
-                  </span>
+              {!showOtpField ? (
+                <div>
+                  <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
+                    Enter Ph No.
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-mono text-foreground/50 border-r border-[var(--border)]/40 pr-2.5">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      value={phoneNo}
+                      onChange={(e) => setPhoneNo(e.target.value.replace(/\D/g, ""))}
+                      placeholder="XXXXXXXXXX"
+                      className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 pl-16 pr-4 text-xs font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[10px] uppercase font-button tracking-wider text-foreground/60 mb-1.5 font-bold text-left">
+                    Enter 4-Digit OTP
+                  </label>
                   <input
-                    type="tel"
+                    type="text"
                     required
-                    maxLength={10}
-                    value={phoneNo}
-                    onChange={(e) => setPhoneNo(e.target.value.replace(/\D/g, ""))}
-                    placeholder="XXXXXXXXXX"
-                    className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 pl-16 pr-4 text-xs font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
+                    maxLength={4}
+                    value={otpVal}
+                    onChange={(e) => setOtpVal(e.target.value.replace(/\D/g, ""))}
+                    placeholder="XXXX"
+                    className="w-full bg-[var(--cream)] border border-[var(--border)] rounded-xl py-3 px-4 text-center text-sm font-mono tracking-widest focus:outline-none focus:ring-1 focus:ring-[var(--rose-gold)] text-[var(--foreground)] placeholder:text-foreground/30"
                   />
                 </div>
-              </div>
+              )}
               <label className="flex gap-2.5 cursor-pointer select-none text-left">
                 <input
                   type="checkbox"
@@ -1549,24 +1629,34 @@ function GlobalLayout({ children }: { children: ReactNode }) {
               </label>
               <button
                 type="submit"
-                className="w-full bg-[var(--background)] border border-[var(--foreground)] hover:bg-[var(--foreground)] text-[var(--foreground)] hover:text-[var(--background)] text-xs font-button tracking-widest uppercase py-3.5 rounded-xl transition-all shadow-sm font-bold"
+                disabled={isAuthLoading}
+                className="w-full bg-[var(--background)] border border-[var(--foreground)] hover:bg-[var(--foreground)] text-[var(--foreground)] hover:text-[var(--background)] text-xs font-button tracking-widest uppercase py-3.5 rounded-xl transition-all shadow-sm font-bold disabled:opacity-50"
               >
-                Submit
+                {isAuthLoading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
+                    Processing...
+                  </span>
+                ) : showOtpField ? (
+                  "Verify & Login"
+                ) : (
+                  "Send OTP"
+                )}
               </button>
             </form>
-            <div className="relative my-4 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[var(--border)]/30"></div>
+            {showOtpField && (
+              <div className="text-[10px] text-foreground/50 mt-3 text-center font-sans flex items-center justify-center gap-1">
+                Didn't receive the code?{" "}
+                <button
+                  type="button"
+                  disabled={cooldown > 0 || isAuthLoading}
+                  onClick={handleResendOtp}
+                  className="text-[var(--rose-gold)] font-bold hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
+                >
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
+                </button>
               </div>
-              <span className="relative bg-[var(--background)] px-3 text-[10px] uppercase tracking-wider text-foreground/45 font-bold">
-                Clerk Secure Login
-              </span>
-            </div>
-            <SignInButton mode="modal">
-              <button type="button" className="w-full bg-[var(--rose-gold)] hover:bg-[var(--brown)] text-white text-xs font-button tracking-widest uppercase py-3.5 rounded-xl transition-all shadow-md font-bold cursor-pointer mb-2">
-                Sign In / Sign Up with Clerk
-              </button>
-            </SignInButton>
+            )}
             <div className="relative my-5 text-center">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-[var(--border)]/30"></div>
@@ -1694,21 +1784,18 @@ function GlobalLayout({ children }: { children: ReactNode }) {
 
                 <div>
                   <div className="relative">
-                    <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50">
+                    <label className="absolute -top-2 left-3 bg-white px-1 text-xs text-foreground/50 opacity-0">
                       Email Address *
                     </label>
                     <input
                       type="email"
-                      readOnly
-                      className="w-full border border-gray-300 rounded-lg p-3 text-sm bg-gray-50 outline-none text-foreground/70"
-                      defaultValue="vanursab71@gmail.com"
+                      required
+                      value={addressEmail}
+                      onChange={(e) => setAddressEmail(e.target.value)}
+                      placeholder="Email Address *"
+                      className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:border-[var(--rose-gold)] outline-none"
                     />
                   </div>
-                  <p className="text-[10px] text-orange-400 mt-2 leading-tight">
-                    You cannot edit this email as you are logged in using this on the website.
-                    <br />
-                    Please login with an updated email on website to auto-update it
-                  </p>
                 </div>
               </div>
 
@@ -1830,8 +1917,8 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                   const giftWrapFee = store.giftWrap ? 99 : 0;
                   const codCharge = paymentMethod === "Cash on Delivery" ? 50 : 0;
                   const finalTotal = total - discount + giftWrapFee + codCharge;
-                  if (!addressName || !addressFlat || !addressArea) {
-                    toast.error("Please fill in all required address fields");
+                  if (!addressName || !addressFlat || !addressArea || !addressEmail) {
+                    toast.error("Please fill in all required address & email fields");
                     return;
                   }
                   const orderId = store.placeOrder(
@@ -1844,6 +1931,7 @@ function GlobalLayout({ children }: { children: ReactNode }) {
                       state: addressState,
                       pincode: addressPincode,
                       type: addressType,
+                      email: addressEmail,
                     },
                     paymentMethod,
                   );

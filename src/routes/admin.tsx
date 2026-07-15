@@ -18,10 +18,19 @@ function AdminDashboard() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
+  useEffect(() => {
+    if (typeof window !== "undefined" && localStorage.getItem("isAdminAuthenticated") === "true") {
+      setIsAuthenticated(true);
+    }
+  }, []);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (username === "Shaaha@1428" && (password === "admin123" || password === "Shaaha@1428")) {
       setIsAuthenticated(true);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("isAdminAuthenticated", "true");
+      }
       toast.success("Welcome, Admin");
     } else {
       toast.error("Incorrect username or password");
@@ -89,7 +98,12 @@ function AdminDashboard() {
              </button>
           </div>
 
-          <button onClick={() => setIsAuthenticated(false)} className="text-xs font-bold uppercase tracking-widest text-red-500 hover:text-red-700">
+          <button onClick={() => {
+            setIsAuthenticated(false);
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("isAdminAuthenticated");
+            }
+          }} className="text-xs font-bold uppercase tracking-widest text-red-500 hover:text-red-700">
             Logout
           </button>
         </div>
